@@ -684,6 +684,25 @@ html::-webkit-scrollbar{
   }
 }
 
+/* ===== 2차 승인자의 수정 요청 안내 ===== */
+.recheckBanner{
+  display:none;
+  margin-bottom:20px;
+  padding:14px 16px;
+  border-radius:16px;
+  background:rgba(232,217,197,.14);
+  border:1px solid rgba(232,217,197,.42);
+  font-size:14px;
+  line-height:1.7;
+}
+.recheckBanner b{
+  display:block;
+  margin-bottom:2px;
+}
+.approve.fullWidth{
+  grid-column:1 / -1;
+}
+
 /* ===== 1차 승인자 청구 내용 수정 ===== */
 .editSection{
   margin-top:22px;
@@ -908,6 +927,11 @@ html::-webkit-scrollbar{
 
     <div class="status" id="status">
       검토중
+    </div>
+
+    <div class="recheckBanner" id="recheckBanner">
+      <b>2차 승인자가 수정을 요청한 건입니다.</b>
+      요청 내용은 Teams 알림을 확인해주세요. 아래 「청구 내용 수정」에서 금액·발주서·명세서를 바로잡은 뒤 「수정 후 재요청하기」를 누르면 2차 승인이 다시 진행됩니다.
     </div>
 
     <div class="viewerGrid">
@@ -1409,6 +1433,16 @@ const BILL_EDIT_MAX_BYTES = 4 * 1024 * 1024;
 const BILL_EDIT_ALLOWED_EXT = ['pdf','jpg','jpeg','png','webp','heic','heif','xlsx','xls','doc','docx'];
 const VIEWER_BASE_URL = 'https://revedehomepsy-cmyk.github.io/rvdh-viewer/';
 
+let currentApprovalStatus = '';
+
+// 2차 승인자의 프로젝트 확인·수정 상태
+const step2Project = {
+  original: null,
+  appliedName: '',
+  appliedCode: '',
+  memo: ''
+};
+
 const billEdit = {
   enabled: false,
   originalAmount: 0,
@@ -1813,6 +1847,7 @@ async function fetchProjectList(){
     projectListLoading = false;
     populateProjectSelect();
     resolveProjectNameFromList();
+    prepareStep2Project();
   }
 }
 
@@ -1966,7 +2001,7 @@ function applyStepUI(){
     if(commentNotice) commentNotice.style.display = 'none';
     if(commentTextarea) commentTextarea.placeholder = '승인 시 참고할 메모가 있다면 입력해주세요.';
 
-    reassignBtn.innerText = '1차 승인자 재확인 요청';
+    reassignBtn.innerText = '수정 요청';
   }else{
     subText.innerText = 'Vendor Invoice Approval';
     badge.innerText = '1차 승인';
@@ -1981,6 +2016,112 @@ function applyStepUI(){
     if(commentTextarea) commentTextarea.placeholder = '어떤 작업이 진행되었는지 구체적으로 작성해주세요.';
 
     reassignBtn.innerText = '재할당하기';
+  }
+
+  // 1차 승인 단계에는 반려 버튼을 두지 않는다 (잘못된 내용은 직접 수정, 반려는 2차 승인자만).
+  const rejectBtnEl = document.getElementById('rejectBtn');
+
+  if(rejectBtnEl) rejectBtnEl.style.display = approvalStep === '1' ? 'none' : '';
+  approveBtn.classList.toggle('fullWidth', approvalStep === '1');
+
+  applyRecheckUI();
+}
+
+function isRecheckRound(){
+  return approvalStep === '1' && currentApprovalStatus === '재검토';
+}
+
+// 2차 승인자가 수정 요청을 보낸 건(진행상황 「재검토」)을 1차 승인자가 열었을 때의 안내·문구.
+function applyRecheckUI(){
+  const banner = document.getElementById('recheckBanner');
+  if(banner) banner.style.display = isRecheckRound() ? 'block' : 'none';
+
+  if(!isRecheckRound()) return;
+
+  document.getElementById('approveBtn').innerText = '수정 후 재요청하기';
+  document.getElementById('approvePopupTitle').innerText = '수정 내용을 확인하고 재요청하시겠습니까?';
+  document.getElementById('approvePopupDesc').innerHTML = '재요청하면 회계 담당자의 2차 승인 절차가 다시 진행됩니다.<br><br>수정한 금액·발주서·명세서를 다시 한번 확인한 뒤, 아래 서명란에 서명해주세요.';
+  document.getElementById('confirmApproveBtn').innerText = '재요청 확정';
+}
+
+// 2차 승인 팝업: 1차 승인자가 지정한 프로젝트를 미리 채워 두고, 필요하면 바꿀 수 있게 한다.
+function prepareStep2Project(){
+  if(approvalStep !== '2') return;
+
+  if(!projectListLoaded && !projectListLoading){
+    fetchProjectList();
+  }
+
+  const hiddenInput = document.getElementById('projectSelect');
+  const siteCodeConfirmInput = document.getElementById('siteCodeConfirmInput');
+
+  if(!hiddenInput || hiddenInput.value) return;
+
+  const codeDigits = String(siteCode || '').replace(/[^0-9]/g, '');
+  const matched = projectList.find(function(project){
+    return String(project.code) === codeDigits;
+  });
+
+  if(matched){
+    selectProject(matched);
+
+    if(!step2Project.original){
+      step2Project.original = { name: matched.name, code: String(matched.code) };
+    }
+  }else if(siteCodeConfirmInput && !siteCodeConfirmInput.value){
+    siteCodeConfirmInput.value = codeDigits;
+  }
+}
+
+// 2차 승인 확정 직전 — 프로젝트가 바뀌었으면 노션 Vendor bill(프로젝트명·현장코드)에 먼저 반영한다.
+async function applyStep2ProjectEdit(selectedName, selectedCode){
+  step2Project.memo = '';
+
+  if(!selectedName) return true;
+
+  const original = step2Project.original || { name: '', code: String(siteCode || '').replace(/[^0-9]/g, '') };
+  const changed = selectedName !== original.name || String(selectedCode) !== String(original.code);
+
+  const memoText = '[2차 승인자 수정] 프로젝트 ' + (original.name || original.code || '-') + ' → ' + selectedName;
+
+  if(!changed) return true;
+
+  if(step2Project.appliedName === selectedName && step2Project.appliedCode === String(selectedCode)){
+    step2Project.memo = memoText;
+    return true;
+  }
+
+  const errorEl = document.getElementById('approvalRequiredInfoError');
+  const confirmBtn = document.getElementById('confirmApproveBtn');
+
+  if(!approvalToken){
+    errorEl.innerText = '이 링크에는 인증 정보가 없어 프로젝트를 수정할 수 없습니다. Teams 알림의 링크로 다시 열어주세요.';
+    errorEl.style.display = 'block';
+    return false;
+  }
+
+  if(confirmBtn) confirmBtn.disabled = true;
+
+  try{
+    await postBillEdit({ action: 'project', projectName: selectedName, siteCode: String(selectedCode) });
+
+    step2Project.appliedName = selectedName;
+    step2Project.appliedCode = String(selectedCode);
+    step2Project.memo = memoText;
+
+    siteCode = String(selectedCode);
+    document.getElementById('siteCode').innerText = siteCode;
+
+    return true;
+  }catch(error){
+    console.error(error);
+    errorEl.innerText = error && error.userMessage
+      ? error.userMessage
+      : '프로젝트 수정 내용을 반영하지 못했습니다. 잠시 후 다시 시도해주세요.';
+    errorEl.style.display = 'block';
+    return false;
+  }finally{
+    if(confirmBtn) confirmBtn.disabled = false;
   }
 }
 function getWatermarkName(){
@@ -2251,6 +2392,9 @@ async function checkCurrentApprovalStatus(){
       return;
     }
 
+    currentApprovalStatus = currentStatus;
+    applyRecheckUI();
+
     if(approvalStep === '1'){
       const allowedStatuses = [
         '검토중',
@@ -2448,11 +2592,15 @@ document.getElementById('approveBtn').addEventListener('click', function(){
     }else{
       approvalRequiredInfoBlock.style.display = 'block';
 
-      if(projectSection) projectSection.style.display = 'none';
+      // 2차 승인자도 프로젝트를 확인하고 필요하면 수정할 수 있다.
+      if(projectSection) projectSection.style.display = 'block';
       if(ratingSection) ratingSection.style.display = 'none';
       if(processStep2Notice) processStep2Notice.style.display = 'block';
 
-      siteCodeConfirmInput.value = '';
+      const projectLabel = projectSection ? projectSection.querySelector('.label') : null;
+      if(projectLabel) projectLabel.innerText = '프로젝트 확인 (1차 승인자 지정 · 잘못됐으면 수정)';
+
+      prepareStep2Project();
 
       if(processSelect){
         processSelect.value = initialProcessName || '';
@@ -2613,11 +2761,12 @@ document.getElementById('reassignBtn').addEventListener('click', function(){
   reassignError.style.display = 'none';
 
   if(approvalStep === '2'){
-    document.getElementById('reassignPopupTitle').innerText = '1차 승인자 재확인 요청';
+    document.getElementById('reassignPopupTitle').innerText = '1차 승인자에게 수정 요청';
     document.getElementById('reassignPopupDesc').innerHTML =
-      '2차 승인 중 1차 승인자의 재확인이 필요한 경우 사용합니다.<br>아래 재확인 요청 대상은 1차 승인 담당자 기준으로 자동 입력됩니다.';
+      '금액·발주서·명세서 등 1차 승인 내용에 수정이 필요할 때 사용합니다.<br>요청을 받은 1차 승인자가 내용을 수정해 다시 요청하면 2차 승인이 다시 진행됩니다.';
 
-    document.getElementById('newManagerLabel').innerText = '재확인 요청 대상';
+    document.getElementById('newManagerLabel').innerText = '수정 요청 대상 (1차 승인자)';
+    reassignReason.placeholder = '수정이 필요한 내용을 구체적으로 적어주세요. 예: 세금계산서 금액과 청구 금액이 다릅니다.';
 
     if(firstApprover && firstApprover !== '-'){
       newManagerInput.value = firstApprover;
@@ -2625,13 +2774,14 @@ document.getElementById('reassignBtn').addEventListener('click', function(){
       newManagerInput.value = '';
     }
 
-    document.querySelector('.confirmReassignBtn').innerText = '재확인 요청';
+    document.querySelector('.confirmReassignBtn').innerText = '수정 요청 보내기';
   }else{
     document.getElementById('reassignPopupTitle').innerText = '담당자 재할당';
     document.getElementById('reassignPopupDesc').innerHTML =
       '담당자가 잘못 지정된 경우, 아래에 새 담당자 이름을 정확히 입력해주세요.<br>입력한 이름을 기준으로 Teams 알림이 발송됩니다.';
 
     document.getElementById('newManagerLabel').innerText = '새 담당자 이름';
+    reassignReason.placeholder = '재할당 사유를 입력해주세요. 예: 협력업체가 담당자를 잘못 지정함';
     document.querySelector('.confirmReassignBtn').innerText = '재할당 확정';
   }
 
@@ -3354,8 +3504,11 @@ async function applyBillEdits(){
 
 function getApprovalMemoText(){
   const memo = document.getElementById('comment').value;
-  return billEdit.memo ? (memo ? memo + '\n' : '') + billEdit.memo : memo;
+  const extra = approvalStep === '2' ? step2Project.memo : billEdit.memo;
+  return extra ? (memo ? memo + '\n' : '') + extra : memo;
 }
+
+let step2SelectedProject = '';
 
 async function confirmApproval(){
   if(!hasSignature){
@@ -3494,6 +3647,30 @@ async function confirmApproval(){
       approvalRequiredInfoError2.style.display = 'none';
     }
 
+    step2SelectedProject = '';
+
+    if(projectListLoaded && projectList.length){
+      const projectSelect2 = document.getElementById('projectSelect');
+      const siteCodeInput2 = document.getElementById('siteCodeConfirmInput');
+      const selectedProject2 = projectSelect2 ? projectSelect2.value.trim() : '';
+      const siteCode2 = siteCodeInput2 ? siteCodeInput2.value.trim() : '';
+
+      if(!selectedProject2){
+        approvalRequiredInfoError2.innerText = '프로젝트를 확인 후 선택해주세요.';
+        approvalRequiredInfoError2.style.display = 'block';
+        return;
+      }
+
+      if(!/^[0-9]+$/.test(siteCode2)){
+        approvalRequiredInfoError2.innerText = '현장코드는 숫자만 입력할 수 있습니다.';
+        approvalRequiredInfoError2.style.display = 'block';
+        return;
+      }
+
+      step2SelectedProject = selectedProject2;
+      confirmedSiteCode = siteCode2;
+    }
+
     if(secondApproverNameInput){
       secondApproverName = secondApproverNameInput.value.trim();
     }
@@ -3513,6 +3690,14 @@ async function confirmApproval(){
     const editsApplied = await applyBillEdits();
 
     if(!editsApplied){
+      return;
+    }
+  }
+
+  if(approvalStep === '2'){
+    const projectApplied = await applyStep2ProjectEdit(step2SelectedProject, confirmedSiteCode);
+
+    if(!projectApplied){
       return;
     }
   }
@@ -3568,7 +3753,7 @@ async function confirmReassign(){
   const reason = document.getElementById('reassignReason').value.trim();
 
   if(!newManager || !reason){
-    document.getElementById('reassignError').innerText = '담당자 이름과 사유를 모두 입력해주세요.';
+    document.getElementById('reassignError').innerText = approvalStep === '2' ? '수정 요청 대상과 수정이 필요한 내용을 모두 입력해주세요.' : '담당자 이름과 사유를 모두 입력해주세요.';
     document.getElementById('reassignError').style.display = 'block';
     return;
   }
@@ -3576,7 +3761,7 @@ async function confirmReassign(){
   const isSecondStepRecheck = approvalStep === '2';
 
   const confirmMessage = isSecondStepRecheck
-    ? `${newManager} 님에게 1차 승인 재확인 요청을 보내시겠습니까?\n\n이름이 정확하지 않으면 알림이 발송되지 않을 수 있습니다.`
+    ? `${newManager} 님에게 수정 요청을 보내시겠습니까?\n\n이름이 정확하지 않으면 알림이 발송되지 않을 수 있습니다.`
     : `${newManager} 님에게 담당자를 재할당하시겠습니까?\n\n이름이 정확하지 않으면 알림이 발송되지 않을 수 있습니다.`;
 
   if(!window.confirm(confirmMessage)){
@@ -3637,8 +3822,8 @@ async function confirmReassign(){
     closeReassignPopup();
 
     if(isSecondStepRecheck){
-      document.getElementById('status').innerText = '1차 재확인 요청';
-      finishAndClosePage('1차 승인자 재확인 요청이 완료되었습니다.');
+      document.getElementById('status').innerText = '수정 요청';
+      finishAndClosePage('1차 승인자에게 수정 요청을 보냈습니다.');
     }else{
       manager = newManager;
       document.getElementById('status').innerText = '재할당';
@@ -3781,17 +3966,18 @@ async function sendWebhook(
         vendorEmail: vendorEmail,
         amount: amount,
         order: orderViewer,
-        spec: specViewer,
+        // 2차 승인 단축 링크에는 token 파라미터가 없어, 명세서 주소 끝에 붙여 넘긴다 (받는 쪽에서 떼어 냄).
+        spec: (status === 'approved_1st' && approvalToken)
+          ? specViewer + '#rvtk=' + encodeURIComponent(approvalToken)
+          : specViewer,
         expires: expires,
-        approvalMemo: status === 'approved_1st' ? getApprovalMemoText() : document.getElementById('comment').value,
+        approvalMemo: status === 'approved_1st' || status === 'approved_2nd' ? getApprovalMemoText() : document.getElementById('comment').value,
         rejectReason: rejectReasonText,
         rejectProcessor: rejectProcessor,
         signatureImage: signatureImage,
-        comment: status === 'approved_1st'
+        comment: status === 'approved_1st' || status === 'approved_2nd'
           ? getApprovalMemoText()
-          : status === 'approved_2nd'
-            ? document.getElementById('comment').value
-            : rejectReasonText,
+          : rejectReasonText,
         submittedAt: new Date().toISOString()
       })
     });
@@ -3815,7 +4001,7 @@ async function sendWebhook(
       status === 'approved_2nd'
         ? '2차 승인이 완료되었습니다.'
         : status === 'approved_1st'
-          ? '1차 승인이 완료되었습니다.'
+          ? (isRecheckRound() ? '수정 후 재요청이 완료되었습니다. 2차 승인이 다시 진행됩니다.' : '1차 승인이 완료되었습니다.')
           : '반려 처리가 완료되었습니다.';
 
     finishAndClosePage(completeMessage);
