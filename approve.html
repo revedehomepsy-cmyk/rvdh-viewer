@@ -1725,7 +1725,12 @@ function openProjectComboList(){
 
   if(!comboList) return;
 
-  renderProjectComboList(searchInput ? searchInput.value : '');
+  // 이미 선택이 확정된 상태(입력란에 "프로젝트명 (코드)"가 채워져 있음)에서는
+  // 그 글자로 걸러내지 않고 전체 목록을 보여 준다 — 2차 승인자가 바로 다른 프로젝트를 고를 수 있게.
+  const hiddenInput = document.getElementById('projectSelect');
+  const hasConfirmedSelection = !!(hiddenInput && hiddenInput.value);
+
+  renderProjectComboList(hasConfirmedSelection ? '' : (searchInput ? searchInput.value : ''));
   comboList.classList.add('open');
 }
 
@@ -2608,7 +2613,7 @@ document.getElementById('approveBtn').addEventListener('click', function(){
       if(processStep2Notice) processStep2Notice.style.display = 'block';
 
       const projectLabel = projectSection ? projectSection.querySelector('.label') : null;
-      if(projectLabel) projectLabel.innerText = '프로젝트 확인 (1차 승인자 지정 · 잘못됐으면 수정)';
+      if(projectLabel) projectLabel.innerText = '프로젝트 확인 (1차 승인자 지정 · 눌러서 검색·변경)';
 
       prepareStep2Project();
 
@@ -2670,6 +2675,15 @@ if(projectSearchInputEl){
   });
 
   projectSearchInputEl.addEventListener('focus', function(){
+    openProjectComboList();
+
+    // 선택된 프로젝트명이 채워져 있으면 전체를 선택해, 바로 타이핑해서 검색할 수 있게 한다.
+    if(projectSearchInputEl.value){
+      try{ projectSearchInputEl.select(); }catch(e){}
+    }
+  });
+
+  projectSearchInputEl.addEventListener('click', function(){
     openProjectComboList();
   });
 
