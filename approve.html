@@ -683,6 +683,135 @@ html::-webkit-scrollbar{
     height:160px;
   }
 }
+
+/* ===== 2차 승인자의 수정 요청 안내 ===== */
+.recheckBanner{
+  display:none;
+  margin:16px 0 20px;
+  padding:14px 16px;
+  border-radius:16px;
+  background:rgba(232,217,197,.14);
+  border:1px solid rgba(232,217,197,.42);
+  font-size:14px;
+  line-height:1.7;
+}
+.recheckBanner b{
+  display:block;
+  margin-bottom:2px;
+}
+.approve.fullWidth{
+  grid-column:1 / -1;
+}
+
+/* ===== 1차 승인자 청구 내용 수정 ===== */
+.editSection{
+  margin-top:22px;
+  padding-top:20px;
+  border-top:1px solid rgba(255,255,255,.12);
+}
+.editSectionTitle{
+  font-size:15px;
+  font-weight:700;
+  margin-bottom:12px;
+}
+.editToggle{
+  justify-content:flex-start;
+  padding:0 18px;
+}
+.editAmountBlock{
+  display:none;
+  margin-top:14px;
+}
+.editFileList{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:12px;
+}
+.editFileRow{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:#2F2118;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:16px;
+  padding:12px 14px;
+  font-size:14px;
+}
+.editFileRow.removed .editFileName{
+  text-decoration:line-through;
+  opacity:.45;
+}
+.editFileName{
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+  line-height:1.5;
+}
+.editFileTag{
+  flex:none;
+  font-size:11px;
+  font-weight:700;
+  padding:3px 8px;
+  border-radius:999px;
+  background:rgba(255,255,255,.14);
+}
+.editFileTag.new{
+  background:#E8D9C5;
+  color:#2F2118;
+}
+.editFileTag.out{
+  background:#9E3E31;
+}
+.editFileLink{
+  flex:none;
+  color:white;
+  font-size:13px;
+}
+.editMiniBtn{
+  flex:none;
+  height:auto;
+  padding:8px 12px;
+  border-radius:12px;
+  font-size:13px;
+  background:rgba(255,255,255,.14);
+  color:white;
+}
+.editEmpty{
+  color:rgba(255,255,255,.45);
+  font-size:13px;
+  padding:4px 2px 2px;
+}
+.editHint{
+  color:rgba(255,255,255,.62);
+  font-size:13px;
+  margin-top:10px;
+  line-height:1.6;
+}
+.editReasonBlock{
+  display:none;
+}
+.editSummaryBox{
+  display:none;
+  margin:0 0 20px;
+  padding:14px 16px;
+  border-radius:16px;
+  background:rgba(232,217,197,.14);
+  border:1px solid rgba(232,217,197,.42);
+  font-size:14px;
+  line-height:1.7;
+}
+.editSummaryBox b{
+  display:block;
+  margin-bottom:4px;
+}
+.editProgress{
+  display:none;
+  color:#E8D9C5;
+  font-size:14px;
+  margin-top:12px;
+  line-height:1.6;
+}
 </style>
 </head>
 
@@ -800,6 +929,11 @@ html::-webkit-scrollbar{
       검토중
     </div>
 
+    <div class="recheckBanner" id="recheckBanner">
+      <b>2차 승인자가 수정을 요청한 건입니다.</b>
+      요청 내용은 Teams 알림을 확인해주세요. 아래 「청구 내용 수정」에서 금액·발주서·명세서를 바로잡은 뒤 「수정 후 재요청하기」를 누르면 2차 승인이 다시 진행됩니다.
+    </div>
+
     <div class="viewerGrid">
       <a
         id="orderButton"
@@ -821,7 +955,85 @@ html::-webkit-scrollbar{
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="billEditCard" style="display:none;">
+    <div class="uploadCardTitle">
+      청구 내용 수정
+    </div>
+
+    <div class="uploadDesc" id="billEditDesc">
+      협력업체가 금액·발주서·명세서를 잘못 올린 경우 「수정하기」를 눌러 바로잡을 수 있습니다.<br>
+      수정 내용은 <b>1차 승인 확정 시</b> 함께 반영되고, 1차 승인 메모에 자동으로 기록됩니다.
+    </div>
+
+    <button type="button" class="uploadBtn" id="billEditOpenBtn" style="margin-top:0;">
+      수정하기
+    </button>
+
+    <div id="billEditBody" style="display:none; margin-top:20px;">
+      <label class="choiceBox editToggle">
+        <input type="checkbox" id="editAmountToggle">
+        <span>청구 금액 수정</span>
+      </label>
+
+      <div class="editAmountBlock" id="editAmountBlock">
+        <div class="label">수정 금액 (VAT 포함, 원)</div>
+        <input
+          type="text"
+          inputmode="numeric"
+          id="editAmountInput"
+          class="moneyInput"
+          placeholder="예: 1,250,000"
+          autocomplete="off"
+        >
+        <div class="editHint" id="editAmountHint"></div>
+      </div>
+
+      <div class="editSection">
+        <div class="editSectionTitle">발주서</div>
+        <div class="editFileList" id="editOrderList"></div>
+        <div class="fileInputBox">
+          <input
+            type="file"
+            id="editOrderFiles"
+            class="fileInput"
+            multiple
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.xlsx,.xls,.doc,.docx"
+          >
+        </div>
+      </div>
+
+      <div class="editSection">
+        <div class="editSectionTitle">명세서</div>
+        <div class="editFileList" id="editSpecList"></div>
+        <div class="fileInputBox">
+          <input
+            type="file"
+            id="editSpecFiles"
+            class="fileInput"
+            multiple
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.xlsx,.xls,.doc,.docx"
+          >
+        </div>
+        <div class="editHint">
+          파일은 개당 4MB 이하로 첨부해주세요. (사진은 자동으로 용량을 줄여 올립니다.)
+        </div>
+      </div>
+
+      <div class="editSection editReasonBlock" id="editReasonBlock">
+        <div class="editSectionTitle">수정 사유 (필수)</div>
+        <textarea id="editReason" placeholder="무엇을 왜 수정하는지 적어주세요. 예: 세금계산서 금액과 달라 정정, 발주서 누락분 추가"></textarea>
+      </div>
+
+      <div class="errorText" id="billEditError"></div>
+
+      <button type="button" class="editMiniBtn" id="billEditCancelBtn" style="margin-top:18px;">
+        수정 취소
+      </button>
+    </div>
+  </div>
+
+  <!-- 최종 견적서 확인: 지금은 쓰지 않아 숨김. 다시 쓰려면 아래 style="display:none;" 만 지우면 된다. -->
+  <div class="card" id="finalEstimateCard" style="display:none;">
     <div class="uploadCardTitle">
       최종 견적서 확인
     </div>
@@ -932,6 +1144,8 @@ html::-webkit-scrollbar{
       승인 완료 후에는 수정이 불가능합니다.<br><br>
       발주서와 명세서 내용을 다시 한번 확인한 뒤, 아래 서명란에 서명해주세요.
     </div>
+
+    <div class="editSummaryBox" id="billEditSummaryBox"></div>
 
     <div id="approvalRequiredInfoBlock" style="display:none; margin-top:18px;">
       <div id="projectSection">
@@ -1219,6 +1433,36 @@ const FINAL_ESTIMATE_UPLOAD_WEBHOOK_URL = 'https://hook.eu1.make.com/최종견�
 // 아래와 같은 JSON 배열(또는 {projects:[...]})로 응답하도록 구성해주세요.
 // 예: [{ "코드": 89, "프로젝트명": "89_동대문2_34평", "주소": "...", "등록상태": "등록완료" }, ...]
 const PROJECT_LIST_WEBHOOK_URL = 'https://hook.eu1.make.com/vzewulty79rqd6u11i0h285rao6ei1xj';
+
+// 1차 승인자 청구 내용 수정 (금액·발주서·명세서) — 설정과 상태.
+// ※ 아래 unlockPage() 가 스크립트 중간에서 바로 실행되므로 반드시 이 위치(상단)에 선언한다.
+const BILL_EDIT_WEBHOOK_URL = 'https://hook.eu1.make.com/rvp9lcycyxg6xuqlgeayvarketyuisrk';
+const BILL_EDIT_MAX_BYTES = 4 * 1024 * 1024;
+const BILL_EDIT_ALLOWED_EXT = ['pdf','jpg','jpeg','png','webp','heic','heif','xlsx','xls','doc','docx'];
+const VIEWER_BASE_URL = 'https://revedehomepsy-cmyk.github.io/rvdh-viewer/';
+
+let currentApprovalStatus = '';
+
+// 2차 승인자의 프로젝트 확인·수정 상태
+const step2Project = {
+  original: null,
+  appliedName: '',
+  appliedCode: '',
+  memo: ''
+};
+
+const billEdit = {
+  enabled: false,
+  originalAmount: 0,
+  amountApplied: false,
+  appliedAmount: 0,
+  docs: {
+    order: { label: '발주서', existing: [], added: [] },
+    spec: { label: '명세서', existing: [], added: [] }
+  },
+  memo: ''
+};
+
 
 const DETAIL_ITEMS_BY_PROCESS = {
   '가설공사': [
@@ -1611,6 +1855,7 @@ async function fetchProjectList(){
     projectListLoading = false;
     populateProjectSelect();
     resolveProjectNameFromList();
+    prepareStep2Project();
   }
 }
 
@@ -1683,7 +1928,7 @@ function formatAmount(value){
 }
 
 const approvalId = getParam('id', '');
-const approvalToken = getParam('token', '');
+let approvalToken = getParam('token', '');
 const notionItemId = getParam('notionItemId', '');
 
 let approvalStep = getParam('approvalStep', '1');
@@ -1701,8 +1946,20 @@ let projectName = safeDecode(getParam('projectName'), '-');
 const initialProcessName = safeDecode(getParam('processName') || getParam('process'), '').replace(/^-$/, '');
 const initialDetailItem = safeDecode(getParam('detailItem') || getParam('subProcess'), '').replace(/^-$/, '');
 
-const orderViewer = safeDecode(getParam('order'), '');
-const specViewer = safeDecode(getParam('spec'), '');
+let orderViewer = safeDecode(getParam('order'), '');
+let specViewer = safeDecode(getParam('spec'), '');
+
+// 재할당 링크 중 일부(Make Bill Result 의 단축 링크)에는 token 파라미터가 없다.
+// 재할당을 보낼 때 명세서 주소 끝에 '#rvtk=토큰' 을 붙여 넘기고, 여기서 떼어 내 인증 토큰으로 쓴다.
+(function(){
+  const marker = specViewer.indexOf('#rvtk=');
+  if(marker === -1) return;
+
+  const carried = safeDecode(specViewer.slice(marker + 6), '');
+  specViewer = specViewer.slice(0, marker);
+
+  if(!approvalToken && carried) approvalToken = carried;
+})();
 const expires = safeDecode(getParam('expires'), '');
 
 const orderButton = document.getElementById('orderButton');
@@ -1752,7 +2009,7 @@ function applyStepUI(){
     if(commentNotice) commentNotice.style.display = 'none';
     if(commentTextarea) commentTextarea.placeholder = '승인 시 참고할 메모가 있다면 입력해주세요.';
 
-    reassignBtn.innerText = '1차 승인자 재확인 요청';
+    reassignBtn.innerText = '수정 요청';
   }else{
     subText.innerText = 'Vendor Invoice Approval';
     badge.innerText = '1차 승인';
@@ -1767,6 +2024,114 @@ function applyStepUI(){
     if(commentTextarea) commentTextarea.placeholder = '어떤 작업이 진행되었는지 구체적으로 작성해주세요.';
 
     reassignBtn.innerText = '재할당하기';
+  }
+
+  // 1차 승인 단계에는 반려 버튼을 두지 않는다 (잘못된 내용은 직접 수정, 반려는 2차 승인자만).
+  const rejectBtnEl = document.getElementById('rejectBtn');
+
+  if(rejectBtnEl) rejectBtnEl.style.display = approvalStep === '1' ? 'none' : '';
+  approveBtn.classList.toggle('fullWidth', approvalStep === '1');
+
+  applyRecheckUI();
+}
+
+function isRecheckRound(){
+  return approvalStep === '1' && currentApprovalStatus === '재검토';
+}
+
+// 2차 승인자가 수정 요청을 보낸 건(진행상황 「재검토」)을 1차 승인자가 열었을 때의 안내·문구.
+function applyRecheckUI(){
+  const banner = document.getElementById('recheckBanner');
+  if(banner) banner.style.display = isRecheckRound() ? 'block' : 'none';
+
+  if(!isRecheckRound()) return;
+
+  setBillEditOpen(true);
+
+  document.getElementById('approveBtn').innerText = '수정 후 재요청하기';
+  document.getElementById('approvePopupTitle').innerText = '수정 내용을 확인하고 재요청하시겠습니까?';
+  document.getElementById('approvePopupDesc').innerHTML = '재요청하면 회계 담당자의 2차 승인 절차가 다시 진행됩니다.<br><br>수정한 금액·발주서·명세서를 다시 한번 확인한 뒤, 아래 서명란에 서명해주세요.';
+  document.getElementById('confirmApproveBtn').innerText = '재요청 확정';
+}
+
+// 2차 승인 팝업: 1차 승인자가 지정한 프로젝트를 미리 채워 두고, 필요하면 바꿀 수 있게 한다.
+function prepareStep2Project(){
+  if(approvalStep !== '2') return;
+
+  if(!projectListLoaded && !projectListLoading){
+    fetchProjectList();
+  }
+
+  const hiddenInput = document.getElementById('projectSelect');
+  const siteCodeConfirmInput = document.getElementById('siteCodeConfirmInput');
+
+  if(!hiddenInput || hiddenInput.value) return;
+
+  const codeDigits = String(siteCode || '').replace(/[^0-9]/g, '');
+  const matched = projectList.find(function(project){
+    return String(project.code) === codeDigits;
+  });
+
+  if(matched){
+    selectProject(matched);
+
+    if(!step2Project.original){
+      step2Project.original = { name: matched.name, code: String(matched.code) };
+    }
+  }else if(siteCodeConfirmInput && !siteCodeConfirmInput.value){
+    siteCodeConfirmInput.value = codeDigits;
+  }
+}
+
+// 2차 승인 확정 직전 — 프로젝트가 바뀌었으면 노션 Vendor bill(프로젝트명·현장코드)에 먼저 반영한다.
+async function applyStep2ProjectEdit(selectedName, selectedCode){
+  step2Project.memo = '';
+
+  if(!selectedName) return true;
+
+  const original = step2Project.original || { name: '', code: String(siteCode || '').replace(/[^0-9]/g, '') };
+  const changed = selectedName !== original.name || String(selectedCode) !== String(original.code);
+
+  const memoText = '[2차 승인자 수정] 프로젝트 ' + (original.name || original.code || '-') + ' → ' + selectedName;
+
+  if(!changed) return true;
+
+  if(step2Project.appliedName === selectedName && step2Project.appliedCode === String(selectedCode)){
+    step2Project.memo = memoText;
+    return true;
+  }
+
+  const errorEl = document.getElementById('approvalRequiredInfoError');
+  const confirmBtn = document.getElementById('confirmApproveBtn');
+
+  if(!approvalToken){
+    errorEl.innerText = '이 링크에는 인증 정보가 없어 프로젝트를 수정할 수 없습니다. Teams 알림의 링크로 다시 열어주세요.';
+    errorEl.style.display = 'block';
+    return false;
+  }
+
+  if(confirmBtn) confirmBtn.disabled = true;
+
+  try{
+    await postBillEdit({ action: 'project', projectName: selectedName, siteCode: String(selectedCode) });
+
+    step2Project.appliedName = selectedName;
+    step2Project.appliedCode = String(selectedCode);
+    step2Project.memo = memoText;
+
+    siteCode = String(selectedCode);
+    document.getElementById('siteCode').innerText = siteCode;
+
+    return true;
+  }catch(error){
+    console.error(error);
+    errorEl.innerText = error && error.userMessage
+      ? error.userMessage
+      : '프로젝트 수정 내용을 반영하지 못했습니다. 잠시 후 다시 시도해주세요.';
+    errorEl.style.display = 'block';
+    return false;
+  }finally{
+    if(confirmBtn) confirmBtn.disabled = false;
   }
 }
 function getWatermarkName(){
@@ -1901,6 +2266,8 @@ function applyApprovalData(){
 
   setViewerButton(orderButton, orderViewer, '발주서 없음');
   setViewerButton(specButton, specViewer, '명세서 없음');
+
+  initBillEdit();
 }
 
 function checkExpiration(){
@@ -2034,6 +2401,9 @@ async function checkCurrentApprovalStatus(){
       console.log('현재 상태값 없음');
       return;
     }
+
+    currentApprovalStatus = currentStatus;
+    applyRecheckUI();
 
     if(approvalStep === '1'){
       const allowedStatuses = [
@@ -2170,6 +2540,12 @@ const rejectPopup = document.getElementById('rejectPopup');
 const reassignPopup = document.getElementById('reassignPopup');
 
 document.getElementById('approveBtn').addEventListener('click', function(){
+  if(approvalStep === '1' && !validateBillEdits()){
+    return;
+  }
+
+  renderBillEditSummary();
+
   approvePopup.style.display = 'flex';
   document.getElementById('signatureError').style.display = 'none';
 
@@ -2226,11 +2602,15 @@ document.getElementById('approveBtn').addEventListener('click', function(){
     }else{
       approvalRequiredInfoBlock.style.display = 'block';
 
-      if(projectSection) projectSection.style.display = 'none';
+      // 2차 승인자도 프로젝트를 확인하고 필요하면 수정할 수 있다.
+      if(projectSection) projectSection.style.display = 'block';
       if(ratingSection) ratingSection.style.display = 'none';
       if(processStep2Notice) processStep2Notice.style.display = 'block';
 
-      siteCodeConfirmInput.value = '';
+      const projectLabel = projectSection ? projectSection.querySelector('.label') : null;
+      if(projectLabel) projectLabel.innerText = '프로젝트 확인 (1차 승인자 지정 · 잘못됐으면 수정)';
+
+      prepareStep2Project();
 
       if(processSelect){
         processSelect.value = initialProcessName || '';
@@ -2391,11 +2771,12 @@ document.getElementById('reassignBtn').addEventListener('click', function(){
   reassignError.style.display = 'none';
 
   if(approvalStep === '2'){
-    document.getElementById('reassignPopupTitle').innerText = '1차 승인자 재확인 요청';
+    document.getElementById('reassignPopupTitle').innerText = '1차 승인자에게 수정 요청';
     document.getElementById('reassignPopupDesc').innerHTML =
-      '2차 승인 중 1차 승인자의 재확인이 필요한 경우 사용합니다.<br>아래 재확인 요청 대상은 1차 승인 담당자 기준으로 자동 입력됩니다.';
+      '금액·발주서·명세서 등 1차 승인 내용에 수정이 필요할 때 사용합니다.<br>요청을 받은 1차 승인자가 내용을 수정해 다시 요청하면 2차 승인이 다시 진행됩니다.';
 
-    document.getElementById('newManagerLabel').innerText = '재확인 요청 대상';
+    document.getElementById('newManagerLabel').innerText = '수정 요청 대상 (1차 승인자)';
+    reassignReason.placeholder = '수정이 필요한 내용을 구체적으로 적어주세요. 예: 세금계산서 금액과 청구 금액이 다릅니다.';
 
     if(firstApprover && firstApprover !== '-'){
       newManagerInput.value = firstApprover;
@@ -2403,13 +2784,14 @@ document.getElementById('reassignBtn').addEventListener('click', function(){
       newManagerInput.value = '';
     }
 
-    document.querySelector('.confirmReassignBtn').innerText = '재확인 요청';
+    document.querySelector('.confirmReassignBtn').innerText = '수정 요청 보내기';
   }else{
     document.getElementById('reassignPopupTitle').innerText = '담당자 재할당';
     document.getElementById('reassignPopupDesc').innerHTML =
       '담당자가 잘못 지정된 경우, 아래에 새 담당자 이름을 정확히 입력해주세요.<br>입력한 이름을 기준으로 Teams 알림이 발송됩니다.';
 
     document.getElementById('newManagerLabel').innerText = '새 담당자 이름';
+    reassignReason.placeholder = '재할당 사유를 입력해주세요. 예: 협력업체가 담당자를 잘못 지정함';
     document.querySelector('.confirmReassignBtn').innerText = '재할당 확정';
   }
 
@@ -2528,6 +2910,660 @@ signatureCanvas.addEventListener('touchstart', startSignature);
 signatureCanvas.addEventListener('touchmove', drawSignature);
 signatureCanvas.addEventListener('touchend', endSignature);
 signatureCanvas.addEventListener('touchcancel', endSignature);
+
+/* =====================================================================
+   1차 승인자 청구 내용 수정 (금액 · 발주서 · 명세서)
+   - 수정 내용은 1차 승인 확정 시 Make(RVDH Bill Edit)로 먼저 반영한 뒤 승인 처리한다.
+   - 새 첨부는 OneDrive /00_협력업체/발주서·명세서 폴더에 추가 업로드된다.
+   - 금액은 노션 Vendor bill 「청구금액」에 반영되고, 수정 내역은 1차 승인 메모에 붙는다.
+   ===================================================================== */
+function parseAmountNumber(value){
+  const cleaned = String(value == null ? '' : value).replace(/[^\d.-]/g, '');
+  const number = Math.round(Number(cleaned));
+  return isFinite(number) && number > 0 ? number : 0;
+}
+
+function formatWon(number){
+  return Number(number || 0).toLocaleString('ko-KR') + '원';
+}
+
+function decodeRepeated(value){
+  let result = String(value || '');
+
+  for(let i = 0; i < 3; i++){
+    try{
+      const decoded = decodeURIComponent(result);
+      if(decoded === result) break;
+      result = decoded;
+    }catch(e){
+      break;
+    }
+  }
+
+  return result;
+}
+
+// 뷰어 주소(…/rvdh-viewer/?items=… 또는 ?imgs=…)를 items 형식 목록으로 풀어낸다.
+function parseViewerItems(url){
+  const clean = String(url || '').trim();
+
+  if(!clean || clean === '#' || clean === '-' || clean.includes('[object Object]')){
+    return [];
+  }
+
+  const isViewer = clean.indexOf('/rvdh-viewer/') > -1;
+  const match = isViewer ? clean.match(/[?&](items|imgs|img)=([\s\S]*)$/) : null;
+
+  if(!match){
+    if(!/^https:\/\//i.test(clean)) return [];
+    return [(/\.pdf($|\?)/i.test(clean) ? 'pdf::' : 'link::') + clean];
+  }
+
+  const raw = decodeRepeated(match[2].replace(/&watermark=[^&]*$/, ''));
+  const parts = raw.split('|').map(function(s){ return s.trim(); }).filter(Boolean);
+
+  if(match[1] === 'items'){
+    return parts.map(function(part){
+      return part.indexOf('::') > -1 ? part : 'link::' + part;
+    });
+  }
+
+  return parts.map(function(part){ return 'image::' + part; });
+}
+
+function buildViewerUrl(items){
+  if(!items.length) return '';
+  return VIEWER_BASE_URL + '?items=' + encodeURIComponent(items.join('|'));
+}
+
+function describeViewerItem(item, index){
+  const type = item.slice(0, item.indexOf('::')).toLowerCase();
+  const kind = (type === 'image' || type === 'img') ? '이미지' : (type === 'pdf' ? 'PDF' : '파일');
+  return '기존 첨부 ' + (index + 1) + ' (' + kind + ')';
+}
+
+function formatFileSize(bytes){
+  if(bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + 'MB';
+  return Math.max(1, Math.round(bytes / 1024)) + 'KB';
+}
+
+function getFileExt(name){
+  const parts = String(name || '').split('.');
+  return parts.length > 1 ? parts.pop().toLowerCase() : '';
+}
+
+function showBillEditError(message){
+  const el = document.getElementById('billEditError');
+  if(!el) return;
+
+  el.innerText = message || '';
+  el.style.display = message ? 'block' : 'none';
+
+  if(message){
+    setBillEditOpen(true);
+
+    const card = document.getElementById('billEditCard');
+    if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function renderBillEditList(kind){
+  const doc = billEdit.docs[kind];
+  const list = document.getElementById(kind === 'order' ? 'editOrderList' : 'editSpecList');
+  if(!list) return;
+
+  list.innerHTML = '';
+
+  if(!doc.existing.length && !doc.added.length){
+    const empty = document.createElement('div');
+    empty.className = 'editEmpty';
+    empty.textContent = '첨부된 ' + doc.label + '가 없습니다. 아래에서 추가할 수 있습니다.';
+    list.appendChild(empty);
+  }
+
+  doc.existing.forEach(function(entry, index){
+    const row = document.createElement('div');
+    row.className = 'editFileRow' + (entry.removed ? ' removed' : '');
+
+    const name = document.createElement('div');
+    name.className = 'editFileName';
+    name.textContent = describeViewerItem(entry.item, index);
+    row.appendChild(name);
+
+    if(entry.removed){
+      const tag = document.createElement('span');
+      tag.className = 'editFileTag out';
+      tag.textContent = '제외';
+      row.appendChild(tag);
+    }else{
+      const link = document.createElement('a');
+      link.className = 'editFileLink';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = '보기';
+      const single = buildViewerUrl([entry.item]);
+      link.href = kind === 'spec' ? addWatermarkToViewerUrl(single) : single;
+      row.appendChild(link);
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'editMiniBtn';
+    btn.textContent = entry.removed ? '되돌리기' : '제외';
+    btn.addEventListener('click', function(){
+      entry.removed = !entry.removed;
+      refreshBillEditUI();
+    });
+    row.appendChild(btn);
+
+    list.appendChild(row);
+  });
+
+  doc.added.forEach(function(entry, index){
+    const row = document.createElement('div');
+    row.className = 'editFileRow';
+
+    const name = document.createElement('div');
+    name.className = 'editFileName';
+    name.textContent = entry.file.name + ' · ' + formatFileSize(entry.file.size);
+    row.appendChild(name);
+
+    const tag = document.createElement('span');
+    tag.className = 'editFileTag new';
+    tag.textContent = entry.item ? '업로드됨' : '추가';
+    row.appendChild(tag);
+
+    if(!entry.item){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'editMiniBtn';
+      btn.textContent = '삭제';
+      btn.addEventListener('click', function(){
+        doc.added.splice(index, 1);
+        refreshBillEditUI();
+      });
+      row.appendChild(btn);
+    }
+
+    list.appendChild(row);
+  });
+}
+
+function isAmountEditOn(){
+  const toggle = document.getElementById('editAmountToggle');
+  return !!(toggle && toggle.checked);
+}
+
+function getDesiredAmount(){
+  if(!isAmountEditOn()) return billEdit.originalAmount;
+  return parseAmountNumber(document.getElementById('editAmountInput').value);
+}
+
+function hasBillDocEdits(kind){
+  const doc = billEdit.docs[kind];
+  return doc.added.length > 0 || doc.existing.some(function(e){ return e.removed; });
+}
+
+function hasBillEdits(){
+  if(!billEdit.enabled) return false;
+  return isAmountEditOn() || hasBillDocEdits('order') || hasBillDocEdits('spec');
+}
+
+function getBillEditSummaryLines(){
+  const lines = [];
+
+  if(isAmountEditOn()){
+    lines.push('청구금액 ' + formatWon(billEdit.originalAmount) + ' → ' + formatWon(getDesiredAmount()));
+  }
+
+  ['order', 'spec'].forEach(function(kind){
+    const doc = billEdit.docs[kind];
+    const removed = doc.existing.filter(function(e){ return e.removed; }).length;
+    const parts = [];
+
+    if(doc.added.length) parts.push('추가 ' + doc.added.length + '건');
+    if(removed) parts.push('제외 ' + removed + '건');
+    if(parts.length) lines.push(doc.label + ' ' + parts.join('·'));
+  });
+
+  return lines;
+}
+
+function refreshBillEditUI(){
+  renderBillEditList('order');
+  renderBillEditList('spec');
+
+  const amountBlock = document.getElementById('editAmountBlock');
+  if(amountBlock) amountBlock.style.display = isAmountEditOn() ? 'block' : 'none';
+
+  const hint = document.getElementById('editAmountHint');
+  if(hint){
+    const desired = getDesiredAmount();
+    hint.innerText = '협력업체 청구 금액: ' + formatWon(billEdit.originalAmount) +
+      (isAmountEditOn() && desired ? '  →  수정 금액: ' + formatWon(desired) : '');
+  }
+
+  const reasonBlock = document.getElementById('editReasonBlock');
+  if(reasonBlock) reasonBlock.style.display = hasBillEdits() ? 'block' : 'none';
+
+  if(!hasBillEdits()) showBillEditError('');
+}
+
+function addBillEditFiles(kind, fileList){
+  const doc = billEdit.docs[kind];
+  const rejected = [];
+
+  Array.from(fileList || []).forEach(function(file){
+    const ext = getFileExt(file.name);
+
+    if(BILL_EDIT_ALLOWED_EXT.indexOf(ext) === -1){
+      rejected.push(file.name + ' (지원하지 않는 형식)');
+      return;
+    }
+
+    const isCompressible = /^image\/(jpeg|png|webp)$/.test(file.type);
+
+    if(!isCompressible && file.size > BILL_EDIT_MAX_BYTES){
+      rejected.push(file.name + ' (4MB 초과)');
+      return;
+    }
+
+    doc.added.push({ file: file, item: '' });
+  });
+
+  refreshBillEditUI();
+
+  showBillEditError(rejected.length
+    ? '첨부할 수 없는 파일이 있습니다: ' + rejected.join(', ')
+    : '');
+}
+
+// 「수정하기」를 눌러야 수정 입력란이 펼쳐진다.
+function setBillEditOpen(open){
+  const body = document.getElementById('billEditBody');
+  const openBtn = document.getElementById('billEditOpenBtn');
+
+  if(!body || !openBtn || !billEdit.enabled) return;
+
+  body.style.display = open ? 'block' : 'none';
+  openBtn.style.display = open ? 'none' : '';
+}
+
+// 「수정 취소」 — 입력하던 수정 내용을 모두 비운다.
+// (이미 노션에 반영된 금액이 있으면 다음 승인 때 원래 금액으로 되돌린다.)
+function resetBillEdits(){
+  const toggle = document.getElementById('editAmountToggle');
+
+  if(toggle) toggle.checked = false;
+
+  document.getElementById('editAmountInput').value = '';
+  document.getElementById('editReason').value = '';
+
+  ['order', 'spec'].forEach(function(kind){
+    const doc = billEdit.docs[kind];
+
+    doc.existing.forEach(function(entry){ entry.removed = false; });
+    doc.added = [];
+    doc.recorded = 0;
+  });
+
+  showBillEditError('');
+  refreshBillEditUI();
+}
+
+function initBillEdit(){
+  const card = document.getElementById('billEditCard');
+  if(!card || billEdit.initialized) return;
+
+  billEdit.initialized = true;
+
+  if(approvalStep !== '1'){
+    card.style.display = 'none';
+    return;
+  }
+
+  card.style.display = 'block';
+
+  if(!approvalId || !approvalToken){
+    // 토큰이 없는 링크(예: 예전 방식 재할당 링크)는 본인 확인을 할 수 없어 수정 기능을 막는다.
+    document.getElementById('billEditBody').style.display = 'none';
+    document.getElementById('billEditOpenBtn').style.display = 'none';
+    document.getElementById('billEditDesc').innerText =
+      '이 승인 링크에는 인증 정보가 없어 수정 기능을 사용할 수 없습니다. 수정이 필요하면 관리자에게 문의해주세요.';
+    return;
+  }
+
+  billEdit.enabled = true;
+  billEdit.originalAmount = parseAmountNumber(amount);
+  billEdit.docs.order.existing = parseViewerItems(orderViewer).map(function(item){ return { item: item, removed: false }; });
+  billEdit.docs.spec.existing = parseViewerItems(specViewer).map(function(item){ return { item: item, removed: false }; });
+
+  const toggle = document.getElementById('editAmountToggle');
+  const input = document.getElementById('editAmountInput');
+
+  toggle.addEventListener('change', function(){
+    if(toggle.checked && !input.value){
+      input.value = billEdit.originalAmount ? billEdit.originalAmount.toLocaleString('ko-KR') : '';
+    }
+    refreshBillEditUI();
+    if(toggle.checked) input.focus();
+  });
+
+  input.addEventListener('input', function(){
+    const digits = input.value.replace(/[^\d]/g, '').slice(0, 12);
+    input.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+    refreshBillEditUI();
+  });
+
+  [['editOrderFiles', 'order'], ['editSpecFiles', 'spec']].forEach(function(pair){
+    const fileInput = document.getElementById(pair[0]);
+
+    fileInput.addEventListener('change', function(){
+      addBillEditFiles(pair[1], fileInput.files);
+      fileInput.value = '';
+    });
+  });
+
+  document.getElementById('editReason').addEventListener('input', function(){
+    showBillEditError('');
+  });
+
+  document.getElementById('billEditOpenBtn').addEventListener('click', function(){
+    setBillEditOpen(true);
+  });
+
+  document.getElementById('billEditCancelBtn').addEventListener('click', function(){
+    resetBillEdits();
+    setBillEditOpen(false);
+  });
+
+  refreshBillEditUI();
+}
+
+// 승인 팝업을 열기 전에 수정 입력값을 점검한다.
+function validateBillEdits(){
+  if(!billEdit.enabled || !hasBillEdits()){
+    showBillEditError('');
+    return true;
+  }
+
+  if(isAmountEditOn()){
+    const desired = getDesiredAmount();
+
+    if(!desired){
+      showBillEditError('수정 금액을 숫자로 입력해주세요.');
+      return false;
+    }
+
+    if(desired === billEdit.originalAmount){
+      showBillEditError('수정 금액이 기존 청구 금액과 같습니다. 금액 수정 체크를 해제하거나 다른 금액을 입력해주세요.');
+      return false;
+    }
+  }
+
+  const reason = document.getElementById('editReason').value.trim();
+
+  if(!reason){
+    showBillEditError('수정 사유를 입력해주세요.');
+    return false;
+  }
+
+  showBillEditError('');
+  return true;
+}
+
+function renderBillEditSummary(){
+  const box = document.getElementById('billEditSummaryBox');
+  if(!box) return;
+
+  box.innerHTML = '';
+
+  const lines = hasBillEdits() ? getBillEditSummaryLines() : [];
+
+  if(!lines.length){
+    box.style.display = 'none';
+    return;
+  }
+
+  const title = document.createElement('b');
+  title.textContent = '승인과 함께 반영되는 수정 사항';
+  box.appendChild(title);
+
+  lines.forEach(function(line){
+    const div = document.createElement('div');
+    div.textContent = '· ' + line;
+    box.appendChild(div);
+  });
+
+  const progress = document.createElement('div');
+  progress.className = 'editProgress';
+  progress.id = 'billEditProgress';
+  box.appendChild(progress);
+
+  box.style.display = 'block';
+}
+
+function setBillEditProgress(text, isError){
+  const el = document.getElementById('billEditProgress');
+  if(!el) return;
+
+  el.innerText = text || '';
+  el.style.color = isError ? '#ffb3a8' : '#E8D9C5';
+  el.style.display = text ? 'block' : 'none';
+}
+
+function billEditFailure(message){
+  const error = new Error(message);
+  error.userMessage = message;
+  return error;
+}
+
+// 사진은 긴 변 2400px JPEG 로 줄여서 올린다 (Make 웹훅 요청 한도 5MB).
+async function prepareUploadFile(file){
+  const name = file.name || 'file';
+  const isRaster = /^image\/(jpeg|png|webp)$/.test(file.type);
+
+  if(isRaster && file.size > 1.5 * 1024 * 1024 && window.createImageBitmap){
+    try{
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise(function(resolve){
+        canvas.toBlob(resolve, 'image/jpeg', 0.85);
+      });
+
+      if(blob && blob.size < file.size){
+        return { blob: blob, ext: 'jpg', name: name.replace(/\.[^.]+$/, '') + '.jpg', size: blob.size };
+      }
+    }catch(e){
+      console.warn('이미지 용량 줄이기 실패 — 원본으로 전송합니다.', e);
+    }
+  }
+
+  return { blob: file, ext: getFileExt(name), name: name, size: file.size };
+}
+
+async function postBillEdit(fields, blob, fileName){
+  const formData = new FormData();
+
+  formData.append('id', approvalId);
+  formData.append('token', approvalToken);
+  formData.append('editor', manager);
+
+  Object.keys(fields).forEach(function(key){
+    formData.append(key, fields[key]);
+  });
+
+  if(blob) formData.append('file', blob, fileName || 'file');
+
+  let response;
+
+  try{
+    response = await fetch(BILL_EDIT_WEBHOOK_URL, { method: 'POST', body: formData });
+  }catch(e){
+    throw billEditFailure('네트워크 오류로 수정 내용을 보내지 못했습니다. 연결을 확인한 뒤 다시 시도해주세요.');
+  }
+
+  const text = await response.text();
+  let data = null;
+
+  try{ data = JSON.parse(text); }catch(e){}
+
+  if(response.status === 403 || (data && data.error === 'denied')){
+    throw billEditFailure('이미 처리되었거나 수정 권한을 확인할 수 없는 건입니다. 페이지를 새로고침해 상태를 확인해주세요.');
+  }
+
+  if(!response.ok || !data || data.ok !== true){
+    console.error('Bill edit failed:', response.status, text);
+    throw billEditFailure('수정 내용을 반영하지 못했습니다. 잠시 후 다시 시도해주세요.');
+  }
+
+  return data;
+}
+
+function buildBillEditMemo(){
+  const lines = getBillEditSummaryLines();
+  if(!lines.length) return '';
+
+  const reason = document.getElementById('editReason').value.trim().replace(/\s+/g, ' ');
+
+  return '[1차 승인자 수정] ' + lines.join(' / ') + (reason ? ' / 사유: ' + reason : '');
+}
+
+// 1차 승인 확정 직전에 호출 — 첨부 업로드 → 금액 반영 → 화면·전송값 갱신.
+// 실패하면 false 를 돌려주고 승인은 진행하지 않는다 (이미 올라간 첨부는 재시도 때 다시 올리지 않는다).
+async function applyBillEdits(){
+  billEdit.memo = '';
+
+  if(!billEdit.enabled) return true;
+
+  const desiredAmount = getDesiredAmount();
+  const currentAmount = billEdit.amountApplied ? billEdit.appliedAmount : billEdit.originalAmount;
+
+  if(!hasBillEdits() && desiredAmount === currentAmount) return true;
+
+  const confirmBtn = document.getElementById('confirmApproveBtn');
+  if(confirmBtn) confirmBtn.disabled = true;
+
+  try{
+    const queue = [];
+
+    ['order', 'spec'].forEach(function(kind){
+      billEdit.docs[kind].added.forEach(function(entry){
+        if(!entry.item) queue.push({ kind: kind, entry: entry });
+      });
+    });
+
+    for(let i = 0; i < queue.length; i++){
+      const job = queue[i];
+
+      setBillEditProgress('첨부 파일을 올리는 중입니다… (' + (i + 1) + '/' + queue.length + ')');
+
+      const prepared = await prepareUploadFile(job.entry.file);
+
+      if(prepared.size > BILL_EDIT_MAX_BYTES){
+        throw billEditFailure('"' + job.entry.file.name + '" 파일이 4MB를 넘습니다. 용량을 줄여 다시 첨부해주세요.');
+      }
+
+      const data = await postBillEdit({
+        action: 'upload',
+        kind: job.kind,
+        amount: String(desiredAmount || billEdit.originalAmount || ''),
+        ext: prepared.ext,
+        fileName: prepared.name
+      }, prepared.blob, prepared.name);
+
+      if(!data.item || String(data.item).indexOf('link::') !== 0){
+        throw billEditFailure('"' + job.entry.file.name + '" 업로드 결과를 확인하지 못했습니다. 다시 시도해주세요.');
+      }
+
+      job.entry.item = data.item;
+    }
+
+    if(desiredAmount && desiredAmount !== currentAmount){
+      setBillEditProgress('청구 금액을 반영하는 중입니다…');
+
+      await postBillEdit({ action: 'amount', amount: String(desiredAmount) });
+
+      billEdit.amountApplied = true;
+      billEdit.appliedAmount = desiredAmount;
+    }
+
+    // 새로 올린 파일을 노션 Vendor bill 「수정 발주서」「수정 명세서」에 기록한다.
+    for(const kind of ['order', 'spec']){
+      const doc = billEdit.docs[kind];
+
+      if(!doc.added.length || doc.recorded === doc.added.length) continue;
+
+      setBillEditProgress('노션에 수정 ' + doc.label + '를 기록하는 중입니다…');
+
+      const files = '[' + doc.added.map(function(entry, index){
+        return '{"name":"수정 ' + doc.label + ' ' + (index + 1) + '","type":"external","external":{"url":"' +
+          String(entry.item).slice(6) + '"}}';
+      }).join(',') + ']';
+
+      await postBillEdit({ action: 'docs', kind: kind, files: files });
+
+      doc.recorded = doc.added.length;
+    }
+
+    ['order', 'spec'].forEach(function(kind){
+      if(!hasBillDocEdits(kind)) return;
+
+      const doc = billEdit.docs[kind];
+      const items = doc.existing
+        .filter(function(e){ return !e.removed; })
+        .map(function(e){ return e.item; })
+        .concat(doc.added.map(function(e){ return e.item; }));
+
+      const url = buildViewerUrl(items);
+
+      if(kind === 'order') orderViewer = url;
+      else specViewer = url;
+    });
+
+    billEdit.memo = buildBillEditMemo();
+
+    if(billEdit.amountApplied){
+      amount = billEdit.appliedAmount.toLocaleString('ko-KR');
+      document.getElementById('amount').innerText = formatAmount(amount);
+    }
+
+    setViewerButton(orderButton, orderViewer, '발주서 없음');
+    setViewerButton(specButton, specViewer, '명세서 없음');
+    refreshBillEditUI();
+    setBillEditProgress('');
+
+    return true;
+  }catch(error){
+    console.error(error);
+    refreshBillEditUI();
+    setBillEditProgress(error && error.userMessage
+      ? error.userMessage
+      : '수정 내용을 반영하지 못했습니다. 잠시 후 다시 시도해주세요.', true);
+
+    return false;
+  }finally{
+    if(confirmBtn) confirmBtn.disabled = false;
+  }
+}
+
+function getApprovalMemoText(){
+  const memo = document.getElementById('comment').value;
+  const extra = approvalStep === '2' ? step2Project.memo : billEdit.memo;
+  return extra ? (memo ? memo + '\n' : '') + extra : memo;
+}
+
+let step2SelectedProject = '';
 
 async function confirmApproval(){
   if(!hasSignature){
@@ -2666,6 +3702,30 @@ async function confirmApproval(){
       approvalRequiredInfoError2.style.display = 'none';
     }
 
+    step2SelectedProject = '';
+
+    if(projectListLoaded && projectList.length){
+      const projectSelect2 = document.getElementById('projectSelect');
+      const siteCodeInput2 = document.getElementById('siteCodeConfirmInput');
+      const selectedProject2 = projectSelect2 ? projectSelect2.value.trim() : '';
+      const siteCode2 = siteCodeInput2 ? siteCodeInput2.value.trim() : '';
+
+      if(!selectedProject2){
+        approvalRequiredInfoError2.innerText = '프로젝트를 확인 후 선택해주세요.';
+        approvalRequiredInfoError2.style.display = 'block';
+        return;
+      }
+
+      if(!/^[0-9]+$/.test(siteCode2)){
+        approvalRequiredInfoError2.innerText = '현장코드는 숫자만 입력할 수 있습니다.';
+        approvalRequiredInfoError2.style.display = 'block';
+        return;
+      }
+
+      step2SelectedProject = selectedProject2;
+      confirmedSiteCode = siteCode2;
+    }
+
     if(secondApproverNameInput){
       secondApproverName = secondApproverNameInput.value.trim();
     }
@@ -2680,6 +3740,22 @@ async function confirmApproval(){
   }
 
   const signatureImage = signatureCanvas.toDataURL('image/png');
+
+  if(approvalStep === '1'){
+    const editsApplied = await applyBillEdits();
+
+    if(!editsApplied){
+      return;
+    }
+  }
+
+  if(approvalStep === '2'){
+    const projectApplied = await applyStep2ProjectEdit(step2SelectedProject, confirmedSiteCode);
+
+    if(!projectApplied){
+      return;
+    }
+  }
 
   approvePopup.style.display = 'none';
 
@@ -2732,7 +3808,7 @@ async function confirmReassign(){
   const reason = document.getElementById('reassignReason').value.trim();
 
   if(!newManager || !reason){
-    document.getElementById('reassignError').innerText = '담당자 이름과 사유를 모두 입력해주세요.';
+    document.getElementById('reassignError').innerText = approvalStep === '2' ? '수정 요청 대상과 수정이 필요한 내용을 모두 입력해주세요.' : '담당자 이름과 사유를 모두 입력해주세요.';
     document.getElementById('reassignError').style.display = 'block';
     return;
   }
@@ -2740,7 +3816,7 @@ async function confirmReassign(){
   const isSecondStepRecheck = approvalStep === '2';
 
   const confirmMessage = isSecondStepRecheck
-    ? `${newManager} 님에게 1차 승인 재확인 요청을 보내시겠습니까?\n\n이름이 정확하지 않으면 알림이 발송되지 않을 수 있습니다.`
+    ? `${newManager} 님에게 수정 요청을 보내시겠습니까?\n\n이름이 정확하지 않으면 알림이 발송되지 않을 수 있습니다.`
     : `${newManager} 님에게 담당자를 재할당하시겠습니까?\n\n이름이 정확하지 않으면 알림이 발송되지 않을 수 있습니다.`;
 
   if(!window.confirm(confirmMessage)){
@@ -2784,7 +3860,9 @@ async function confirmReassign(){
         firstApprover: firstApprover,
         reason: reason,
         order: orderViewer,
-        spec: specViewer,
+        spec: (!isSecondStepRecheck && approvalToken)
+          ? specViewer + '#rvtk=' + encodeURIComponent(approvalToken)
+          : specViewer,
         submittedAt: new Date().toISOString()
       })
     });
@@ -2799,8 +3877,8 @@ async function confirmReassign(){
     closeReassignPopup();
 
     if(isSecondStepRecheck){
-      document.getElementById('status').innerText = '1차 재확인 요청';
-      finishAndClosePage('1차 승인자 재확인 요청이 완료되었습니다.');
+      document.getElementById('status').innerText = '수정 요청';
+      finishAndClosePage('1차 승인자에게 수정 요청을 보냈습니다.');
     }else{
       manager = newManager;
       document.getElementById('status').innerText = '재할당';
@@ -2943,14 +4021,17 @@ async function sendWebhook(
         vendorEmail: vendorEmail,
         amount: amount,
         order: orderViewer,
-        spec: specViewer,
+        // 2차 승인 단축 링크에는 token 파라미터가 없어, 명세서 주소 끝에 붙여 넘긴다 (받는 쪽에서 떼어 냄).
+        spec: (status === 'approved_1st' && approvalToken)
+          ? specViewer + '#rvtk=' + encodeURIComponent(approvalToken)
+          : specViewer,
         expires: expires,
-        approvalMemo: document.getElementById('comment').value,
+        approvalMemo: status === 'approved_1st' || status === 'approved_2nd' ? getApprovalMemoText() : document.getElementById('comment').value,
         rejectReason: rejectReasonText,
         rejectProcessor: rejectProcessor,
         signatureImage: signatureImage,
         comment: status === 'approved_1st' || status === 'approved_2nd'
-          ? document.getElementById('comment').value
+          ? getApprovalMemoText()
           : rejectReasonText,
         submittedAt: new Date().toISOString()
       })
@@ -2975,7 +4056,7 @@ async function sendWebhook(
       status === 'approved_2nd'
         ? '2차 승인이 완료되었습니다.'
         : status === 'approved_1st'
-          ? '1차 승인이 완료되었습니다.'
+          ? (isRecheckRound() ? '수정 후 재요청이 완료되었습니다. 2차 승인이 다시 진행됩니다.' : '1차 승인이 완료되었습니다.')
           : '반려 처리가 완료되었습니다.';
 
     finishAndClosePage(completeMessage);
