@@ -961,11 +961,15 @@ html::-webkit-scrollbar{
     </div>
 
     <div class="uploadDesc" id="billEditDesc">
-      협력업체가 금액·발주서·명세서를 잘못 올린 경우 1차 승인자가 이곳에서 바로잡을 수 있습니다.<br>
+      협력업체가 금액·발주서·명세서를 잘못 올린 경우 「수정하기」를 눌러 바로잡을 수 있습니다.<br>
       수정 내용은 <b>1차 승인 확정 시</b> 함께 반영되고, 1차 승인 메모에 자동으로 기록됩니다.
     </div>
 
-    <div id="billEditBody">
+    <button type="button" class="uploadBtn" id="billEditOpenBtn" style="margin-top:0;">
+      수정하기
+    </button>
+
+    <div id="billEditBody" style="display:none; margin-top:20px;">
       <label class="choiceBox editToggle">
         <input type="checkbox" id="editAmountToggle">
         <span>청구 금액 수정</span>
@@ -1022,6 +1026,10 @@ html::-webkit-scrollbar{
       </div>
 
       <div class="errorText" id="billEditError"></div>
+
+      <button type="button" class="editMiniBtn" id="billEditCancelBtn" style="margin-top:18px;">
+        수정 취소
+      </button>
     </div>
   </div>
 
@@ -2038,6 +2046,8 @@ function applyRecheckUI(){
 
   if(!isRecheckRound()) return;
 
+  setBillEditOpen(true);
+
   document.getElementById('approveBtn').innerText = '수정 후 재요청하기';
   document.getElementById('approvePopupTitle').innerText = '수정 내용을 확인하고 재요청하시겠습니까?';
   document.getElementById('approvePopupDesc').innerHTML = '재요청하면 회계 담당자의 2차 승인 절차가 다시 진행됩니다.<br><br>수정한 금액·발주서·명세서를 다시 한번 확인한 뒤, 아래 서명란에 서명해주세요.';
@@ -2990,6 +3000,8 @@ function showBillEditError(message){
   el.style.display = message ? 'block' : 'none';
 
   if(message){
+    setBillEditOpen(true);
+
     const card = document.getElementById('billEditCard');
     if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -3166,6 +3178,39 @@ function addBillEditFiles(kind, fileList){
     : '');
 }
 
+// 「수정하기」를 눌러야 수정 입력란이 펼쳐진다.
+function setBillEditOpen(open){
+  const body = document.getElementById('billEditBody');
+  const openBtn = document.getElementById('billEditOpenBtn');
+
+  if(!body || !openBtn || !billEdit.enabled) return;
+
+  body.style.display = open ? 'block' : 'none';
+  openBtn.style.display = open ? 'none' : '';
+}
+
+// 「수정 취소」 — 입력하던 수정 내용을 모두 비운다.
+// (이미 노션에 반영된 금액이 있으면 다음 승인 때 원래 금액으로 되돌린다.)
+function resetBillEdits(){
+  const toggle = document.getElementById('editAmountToggle');
+
+  if(toggle) toggle.checked = false;
+
+  document.getElementById('editAmountInput').value = '';
+  document.getElementById('editReason').value = '';
+
+  ['order', 'spec'].forEach(function(kind){
+    const doc = billEdit.docs[kind];
+
+    doc.existing.forEach(function(entry){ entry.removed = false; });
+    doc.added = [];
+    doc.recorded = 0;
+  });
+
+  showBillEditError('');
+  refreshBillEditUI();
+}
+
 function initBillEdit(){
   const card = document.getElementById('billEditCard');
   if(!card || billEdit.initialized) return;
@@ -3182,6 +3227,7 @@ function initBillEdit(){
   if(!approvalId || !approvalToken){
     // 토큰이 없는 링크(예: 예전 방식 재할당 링크)는 본인 확인을 할 수 없어 수정 기능을 막는다.
     document.getElementById('billEditBody').style.display = 'none';
+    document.getElementById('billEditOpenBtn').style.display = 'none';
     document.getElementById('billEditDesc').innerText =
       '이 승인 링크에는 인증 정보가 없어 수정 기능을 사용할 수 없습니다. 수정이 필요하면 관리자에게 문의해주세요.';
     return;
@@ -3220,6 +3266,15 @@ function initBillEdit(){
 
   document.getElementById('editReason').addEventListener('input', function(){
     showBillEditError('');
+  });
+
+  document.getElementById('billEditOpenBtn').addEventListener('click', function(){
+    setBillEditOpen(true);
+  });
+
+  document.getElementById('billEditCancelBtn').addEventListener('click', function(){
+    resetBillEdits();
+    setBillEditOpen(false);
   });
 
   refreshBillEditUI();
