@@ -632,6 +632,35 @@
       </div>
 
       <div style="margin-top:18px;">
+        <div class="label">현장코드 확인</div>
+
+        <input
+          id="siteCodeEditInput"
+          class="textInput"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          placeholder="현장코드를 숫자로 입력해주세요."
+        >
+
+        <div class="label" style="margin-top:18px;">공정 확인</div>
+
+        <select id="processEditSelect" class="textInput"></select>
+
+        <div class="label" style="margin-top:18px;">세부공정 확인</div>
+
+        <select id="detailEditSelect" class="textInput"></select>
+
+        <div class="noticeText">
+          * 현장코드·공정·세부공정이 잘못 입력된 경우 승인 전에 수정할 수 있습니다. 승인 시 수정된 값이 반영됩니다.
+        </div>
+
+        <div class="errorText" id="editInfoError">
+          현장코드, 공정, 세부공정을 모두 입력해주세요.
+        </div>
+      </div>
+
+      <div style="margin-top:18px;">
         <div class="label">승인자 이름</div>
 
         <input
@@ -1001,6 +1030,11 @@
 
     const expires = safeDecode(getParam('expires'), '');
 
+    // 승인자가 수정하기 전 원본 값 (변경 이력 확인용)
+    const originalSiteCode = siteCode;
+    const originalProcessName = processName;
+    const originalDetailItem = detailItem;
+
     function applyReceiptData(){
       document.getElementById('companyName').innerText = companyName;
       document.getElementById('requester').innerText = requester;
@@ -1244,11 +1278,98 @@
       }
     }
 
+    const DETAIL_ITEMS_BY_PROCESS = {
+      '가설공사': ['01.가설_기타','01.가설_운반','01.가설_준비'],
+      '철거설비공사': ['02.설비_기타','02.설비_매립','02.설비_보일러','02.설비_부자재','02.설비_수도난방','02.설비_수평몰탈','02.설비_스프링쿨','02.조적_양중비','02.조적_인건비','02.철거_마루','02.철거_폐기물','02.철거설비_일반','02.철거설비_추가'],
+      '전기공사': ['03.전기_시공비','03.전기_추가로스'],
+      '금속공사': ['04.금속_인건비','04.금속_자재비','04.금속_제작비'],
+      '목공사': ['05.목공_양중비','05.목공_인건비','05.목공_자재비','05.목공_추가로스'],
+      '타일공사': ['06.타일_부자재비','06.타일_양중비','06.타일_인건비','06.타일_자재비','06.타일_추가로스'],
+      '필름공사': ['07.필름_인건비','07.필름_자재비','07.필름_추가로스'],
+      '도장공사': ['08.도장_발코니','08.도장_인건비','08.도장_자재비'],
+      '마루공사': ['09.마루_강마루','09.마루_원목마루'],
+      '도배공사': ['10.도배_부자재비','10.도배_인건비','10.도배_자재비','10.도배_추가로스'],
+      '기타공사': ['11.기타_공과잡비','11.기타_기타','11.기타_난간','11.기타_바닥마감','11.기타_실리콘비','11.기타_욕실시공','11.기타_청소비','11.기타_추가노무'],
+      '붙박이 가구제작': ['12.무늬목_종합','12.상판_세라믹','12.상판_스텐상판','12.상판_인조대리','12.상판_천연대리','12.제작_가구비A','12.제작_가구비B','12.제작_가구비C','12.제작_가구비D','12.제작_가구시공','12.제작_시스템장','12.제작_하드웨어'],
+      '제작도어': ['13.제작_고급도어','13.제작_기타도어','13.제작_백골도어','13.제작_중문비','13.제작_철제도어'],
+      '디자인 기타제작': ['14.외주제작_거울','14.외주제작_금속','14.외주제작_난간','14.외주제작_로스','14.외주제작_목재','14.외주제작_석재','14.외주제작_유리','14.외주제작_혼합'],
+      '욕실주방 제품비': ['15.욕실주방_제품'],
+      '전기 제품비': ['15.전기_제품'],
+      '철물 제품비': ['15.철물_제품'],
+      '공조비': ['16.에어컨비','16.전열교환기비'],
+      '창호비': ['17.창호_제작비','17.창호_터닝도어'],
+      '유지보수': ['20.유지보수_무상','20.유지보수_유상'],
+      '브랜드마케팅': ['.광고선전(마케팅)','.스타일링(마케팅)','.쵤영편집(마케팅)'],
+      '프리랜서 외주': ['.외주감리(현인건)','.외주설계(디인건)']
+    };
+
+    function fillSelect(select, values, placeholder, currentValue){
+      select.innerHTML = '';
+
+      const first = document.createElement('option');
+      first.value = '';
+      first.textContent = placeholder;
+      select.appendChild(first);
+
+      const list = values.slice();
+
+      // 기존 값이 목록에 없으면(예: 오타·구버전 값) 그대로 선택 가능하게 유지
+      if(currentValue && !list.includes(currentValue)){
+        list.unshift(currentValue);
+      }
+
+      list.forEach(function(value){
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+      });
+
+      select.value = currentValue || '';
+    }
+
+    function cleanCurrent(value){
+      return value && value !== '-' ? value : '';
+    }
+
+    function updateDetailEditOptions(processValue, currentDetail){
+      const detailSelect = document.getElementById('detailEditSelect');
+
+      fillSelect(
+        detailSelect,
+        DETAIL_ITEMS_BY_PROCESS[processValue] || [],
+        processValue ? '세부공정을 선택해주세요' : '먼저 공정을 선택해주세요',
+        currentDetail || ''
+      );
+    }
+
+    document.getElementById('siteCodeEditInput').addEventListener('input', function(){
+      this.value = this.value.replace(/[^0-9]/g, '');
+    });
+
+    document.getElementById('processEditSelect').addEventListener('change', function(){
+      updateDetailEditOptions(this.value, '');
+    });
+
     const approvePopup = document.getElementById('confirmPopup');
     const rejectPopup = document.getElementById('rejectPopup');
 
     document.getElementById('approveBtn').addEventListener('click', function(){
       approvePopup.style.display = 'flex';
+
+      // 현재 값으로 수정 항목 초기화
+      const curProcess = cleanCurrent(processName);
+      const curDetail = cleanCurrent(detailItem);
+
+      document.getElementById('siteCodeEditInput').value = cleanCurrent(siteCode).replace(/[^0-9]/g, '');
+      fillSelect(
+        document.getElementById('processEditSelect'),
+        Object.keys(DETAIL_ITEMS_BY_PROCESS),
+        '공정을 선택해주세요',
+        curProcess
+      );
+      updateDetailEditOptions(curProcess, curDetail);
+      document.getElementById('editInfoError').style.display = 'none';
 
       const input = document.getElementById('approverNameInput');
       const err = document.getElementById('approverNameError');
@@ -1386,10 +1507,36 @@
         return;
       }
 
+      const editInfoError = document.getElementById('editInfoError');
+      const newSiteCode = document.getElementById('siteCodeEditInput').value.trim();
+      const newProcess = document.getElementById('processEditSelect').value.trim();
+      const newDetail = document.getElementById('detailEditSelect').value.trim();
+
+      if(!newSiteCode || !/^[0-9]+$/.test(newSiteCode) || !newProcess || !newDetail){
+        editInfoError.innerText = !newSiteCode || !/^[0-9]+$/.test(newSiteCode)
+          ? '현장코드를 숫자로 입력해주세요.'
+          : !newProcess
+            ? '공정을 선택해주세요.'
+            : '세부공정을 선택해주세요.';
+        editInfoError.style.display = 'block';
+        return;
+      }
+
+      editInfoError.style.display = 'none';
+
       if(!hasSignature){
         document.getElementById('signatureError').style.display = 'block';
         return;
       }
+
+      // 승인자가 수정한 값 반영 (화면 표시 + 웹훅 전송값)
+      siteCode = newSiteCode;
+      processName = newProcess;
+      detailItem = newDetail;
+
+      document.getElementById('siteCode').innerText = siteCode;
+      document.getElementById('processName').innerText = processName;
+      document.getElementById('detailItem').innerText = detailItem;
 
       const signatureImage = signatureCanvas.toDataURL('image/png');
 
@@ -1455,6 +1602,14 @@
         formData.append('detailDescription', detailDescription);
         formData.append('processName', processName);
         formData.append('detailItem', detailItem);
+        formData.append('originalSiteCode', originalSiteCode);
+        formData.append('originalProcessName', originalProcessName);
+        formData.append('originalDetailItem', originalDetailItem);
+        formData.append('infoEdited', (
+          String(siteCode).replace(/[^0-9]/g, '') !== String(originalSiteCode).replace(/[^0-9]/g, '') ||
+          processName !== originalProcessName ||
+          detailItem !== originalDetailItem
+        ) ? 'true' : 'false');
         formData.append('amount', amount);
         formData.append('expenseType', expenseType);
         formData.append('consumerReason', consumerReason);
