@@ -174,6 +174,52 @@
       color:rgba(255,255,255,.38);
     }
 
+    .comboBox{
+      position:relative;
+    }
+
+    .comboList{
+      position:absolute;
+      top:100%;
+      left:0;
+      right:0;
+      margin-top:6px;
+      max-height:240px;
+      overflow-y:auto;
+      background:#2F2118;
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:16px;
+      box-shadow:0 20px 50px rgba(0,0,0,.35);
+      z-index:30;
+      display:none;
+    }
+
+    .comboList.open{
+      display:block;
+    }
+
+    .comboItem{
+      padding:13px 16px;
+      font-size:15px;
+      cursor:pointer;
+      border-bottom:1px solid rgba(255,255,255,.06);
+    }
+
+    .comboItem:last-child{
+      border-bottom:none;
+    }
+
+    .comboItem:hover,
+    .comboItem.active{
+      background:rgba(255,255,255,.1);
+    }
+
+    .comboEmpty{
+      padding:13px 16px;
+      font-size:14px;
+      color:rgba(255,255,255,.45);
+    }
+
     .actionGrid{
       display:grid;
       grid-template-columns:1fr 1fr;
@@ -632,16 +678,21 @@
       </div>
 
       <div style="margin-top:18px;">
-        <div class="label">현장코드 확인</div>
+        <div class="label">프로젝트 선택</div>
 
-        <input
-          id="siteCodeEditInput"
-          class="textInput"
-          type="text"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          placeholder="현장코드를 숫자로 입력해주세요."
-        >
+        <div class="comboBox" id="projectComboBox">
+          <input
+            id="projectSearchInput"
+            class="textInput"
+            type="text"
+            placeholder="프로젝트명 또는 현장코드로 검색해주세요."
+            autocomplete="off"
+          >
+
+          <input type="hidden" id="siteCodeEditInput" value="">
+
+          <div class="comboList" id="projectComboList"></div>
+        </div>
 
         <div class="label" style="margin-top:18px;">공정 확인</div>
 
@@ -1343,8 +1394,183 @@
       );
     }
 
-    document.getElementById('siteCodeEditInput').addEventListener('input', function(){
-      this.value = this.value.replace(/[^0-9]/g, '');
+    // ===== 프로젝트 검색 드롭다운 (approve.html과 동일한 Make 웹훅 사용) =====
+    const PROJECT_LIST_WEBHOOK_URL = 'https://hook.eu1.make.com/vzewulty79rqd6u11i0h285rao6ei1xj';
+
+    let projectList = [];
+    let projectListLoaded = false;
+    let projectListLoading = false;
+
+    function normalizeProjectItem(item){
+      if(!item || typeof item !== 'object') return null;
+
+      const registerStatus = String(item['등록상태'] || item.registerStatus || item.status || '').trim();
+      if(registerStatus === '취소됨') return null;
+
+      const name = item['프로젝트명'] || item.name || item.projectName || item.title || '';
+      const rawCode = item['코드'] ?? item.code ?? item.siteCode ?? '';
+
+      if(!name) return null;
+
+      const code = String(rawCode).trim() || String(name).split('_')[0].replace(/[^0-9]/g, '');
+
+      return { name: String(name).trim(), code: code };
+    }
+
+    function parseProjectResponse(text){
+      const t = String(text || '').replace(/^﻿/, '').trim();
+
+      if(!t) return [];
+
+      try{ return JSON.parse(t); }catch(e){}
+
+      const cleaned = t.replace(/[\r\n\t]+/g, ' ');
+      try{ return JSON.parse(cleaned); }catch(e){}
+
+      const repaired = cleaned.replace(/\}\s*\{/g, '},{');
+      try{ return JSON.parse(repaired); }catch(e){}
+      try{ return JSON.parse('[' + repaired + ']'); }catch(e){}
+
+      return [];
+    }
+
+    async function fetchProjectList(){
+      if(projectListLoaded || projectListLoading) return;
+
+      projectListLoading = true;
+
+      try{
+        const response = await fetch(PROJECT_LIST_WEBHOOK_URL, {
+          method:'POST',
+          body:JSON.stringify({ type:'projectListRequest' })
+        });
+
+        if(!response.ok) throw new Error('Project list webhook failed: ' + response.status);
+
+        const data = parseProjectResponse(await response.text());
+        const rawList = Array.isArray(data) ? data : (data.projects || data.results || []);
+
+        projectList = rawList
+          .map(normalizeProjectItem)
+          .filter(Boolean)
+          .sort(function(a, b){ return (Number(b.code) || 0) - (Number(a.code) || 0); });
+
+        projectListLoaded = projectList.length > 0;
+      }catch(error){
+        console.error('프로젝트 목록 조회 실패:', error);
+        projectList = [];
+      }finally{
+        projectListLoading = false;
+
+        const comboList = document.getElementById('projectComboList');
+        const searchInput = document.getElementById('projectSearchInput');
+
+        if(comboList.classList.contains('open')){
+          renderProjectComboList(searchInput.value);
+        }
+      }
+    }
+
+    function renderProjectComboList(keyword){
+      const comboList = document.getElementById('projectComboList');
+      comboList.innerHTML = '';
+
+      const addEmpty = function(text){
+        const empty = document.createElement('div');
+        empty.className = 'comboEmpty';
+        empty.textContent = text;
+        comboList.appendChild(empty);
+      };
+
+      if(!projectList.length){
+        addEmpty(projectListLoading ? '프로젝트 목록을 불러오는 중입니다...' : '프로젝트 목록을 불러오지 못했습니다. 팝업을 다시 열어주세요.');
+        return;
+      }
+
+      const kw = String(keyword || '').trim().toLowerCase();
+      const filtered = kw
+        ? projectList.filter(function(p){
+            return p.name.toLowerCase().includes(kw) || String(p.code).toLowerCase().includes(kw);
+          })
+        : projectList;
+
+      if(!filtered.length){
+        addEmpty('일치하는 프로젝트가 없습니다.');
+        return;
+      }
+
+      filtered.forEach(function(project){
+        const item = document.createElement('div');
+        item.className = 'comboItem';
+        item.textContent = project.name;
+
+        item.addEventListener('mousedown', function(e){
+          e.preventDefault();
+          selectProject(project);
+        });
+
+        comboList.appendChild(item);
+      });
+    }
+
+    function openProjectComboList(){
+      renderProjectComboList(document.getElementById('projectSearchInput').value);
+      document.getElementById('projectComboList').classList.add('open');
+
+      if(!projectListLoaded && !projectListLoading){
+        fetchProjectList();
+      }
+    }
+
+    function closeProjectComboList(){
+      document.getElementById('projectComboList').classList.remove('open');
+    }
+
+    function selectProject(project){
+      document.getElementById('projectSearchInput').value = project.name;
+      document.getElementById('siteCodeEditInput').value = project.name;
+      closeProjectComboList();
+    }
+
+    const projectSearchInputEl = document.getElementById('projectSearchInput');
+
+    projectSearchInputEl.addEventListener('input', function(){
+      // 검색어를 직접 수정하면 기존 선택은 무효화 (목록에서 다시 선택해야 함)
+      document.getElementById('siteCodeEditInput').value = '';
+      openProjectComboList();
+    });
+
+    projectSearchInputEl.addEventListener('focus', openProjectComboList);
+
+    projectSearchInputEl.addEventListener('keydown', function(e){
+      const comboList = document.getElementById('projectComboList');
+      if(!comboList.classList.contains('open')) return;
+
+      const items = Array.from(comboList.querySelectorAll('.comboItem'));
+      if(!items.length) return;
+
+      let idx = items.findIndex(function(it){ return it.classList.contains('active'); });
+
+      if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+        e.preventDefault();
+        idx = e.key === 'ArrowDown'
+          ? (idx + 1) % items.length
+          : (idx <= 0 ? items.length - 1 : idx - 1);
+        items.forEach(function(it){ it.classList.remove('active'); });
+        items[idx].classList.add('active');
+        items[idx].scrollIntoView({ block:'nearest' });
+      }else if(e.key === 'Enter' && idx > -1){
+        e.preventDefault();
+        items[idx].dispatchEvent(new Event('mousedown', { cancelable:true }));
+      }else if(e.key === 'Escape'){
+        closeProjectComboList();
+      }
+    });
+
+    document.addEventListener('click', function(e){
+      if(!document.getElementById('projectComboBox').contains(e.target)){
+        closeProjectComboList();
+      }
     });
 
     document.getElementById('processEditSelect').addEventListener('change', function(){
@@ -1361,7 +1587,15 @@
       const curProcess = cleanCurrent(processName);
       const curDetail = cleanCurrent(detailItem);
 
-      document.getElementById('siteCodeEditInput').value = cleanCurrent(siteCode).replace(/[^0-9]/g, '');
+      // 현재 프로젝트를 기본 선택값으로 (바꾸지 않으면 그대로 유지)
+      document.getElementById('siteCodeEditInput').value = cleanCurrent(siteCode);
+      document.getElementById('projectSearchInput').value = cleanCurrent(siteCode);
+      closeProjectComboList();
+
+      if(!projectListLoaded && !projectListLoading){
+        fetchProjectList();
+      }
+
       fillSelect(
         document.getElementById('processEditSelect'),
         Object.keys(DETAIL_ITEMS_BY_PROCESS),
@@ -1512,9 +1746,9 @@
       const newProcess = document.getElementById('processEditSelect').value.trim();
       const newDetail = document.getElementById('detailEditSelect').value.trim();
 
-      if(!newSiteCode || !/^[0-9]+$/.test(newSiteCode) || !newProcess || !newDetail){
-        editInfoError.innerText = !newSiteCode || !/^[0-9]+$/.test(newSiteCode)
-          ? '현장코드를 숫자로 입력해주세요.'
+      if(!newSiteCode || !newProcess || !newDetail){
+        editInfoError.innerText = !newSiteCode
+          ? '프로젝트를 목록에서 선택해주세요.'
           : !newProcess
             ? '공정을 선택해주세요.'
             : '세부공정을 선택해주세요.';
@@ -1602,11 +1836,12 @@
         formData.append('detailDescription', detailDescription);
         formData.append('processName', processName);
         formData.append('detailItem', detailItem);
+        formData.append('projectCode', String(siteCode).split('_')[0].replace(/[^0-9]/g, ''));
         formData.append('originalSiteCode', originalSiteCode);
         formData.append('originalProcessName', originalProcessName);
         formData.append('originalDetailItem', originalDetailItem);
         formData.append('infoEdited', (
-          String(siteCode).replace(/[^0-9]/g, '') !== String(originalSiteCode).replace(/[^0-9]/g, '') ||
+          siteCode !== originalSiteCode ||
           processName !== originalProcessName ||
           detailItem !== originalDetailItem
         ) ? 'true' : 'false');
