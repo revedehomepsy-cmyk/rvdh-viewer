@@ -1513,8 +1513,9 @@
       });
     }
 
-    function openProjectComboList(){
-      renderProjectComboList(document.getElementById('projectSearchInput').value);
+    // showAll=true: 입력창에 기존 값이 있어도 전체 목록을 보여줌 (포커스/클릭 시)
+    function openProjectComboList(showAll){
+      renderProjectComboList(showAll === true ? '' : document.getElementById('projectSearchInput').value);
       document.getElementById('projectComboList').classList.add('open');
 
       if(!projectListLoaded && !projectListLoading){
@@ -1540,7 +1541,14 @@
       openProjectComboList();
     });
 
-    projectSearchInputEl.addEventListener('focus', openProjectComboList);
+    projectSearchInputEl.addEventListener('focus', function(){
+      this.select();
+      openProjectComboList(true);
+    });
+
+    projectSearchInputEl.addEventListener('click', function(){
+      openProjectComboList(true);
+    });
 
     projectSearchInputEl.addEventListener('keydown', function(e){
       const comboList = document.getElementById('projectComboList');
