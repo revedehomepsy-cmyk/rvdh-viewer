@@ -2031,11 +2031,11 @@ function applyStepUI(){
     reassignBtn.innerText = '재할당하기';
   }
 
-  // 1차 승인 단계에는 반려 버튼을 두지 않는다 (잘못된 내용은 직접 수정, 반려는 2차 승인자만).
+  // 반려 버튼은 1차·2차 승인 화면 모두에 둔다 (2026-12-19: 1차 화면 반려 복구).
   const rejectBtnEl = document.getElementById('rejectBtn');
 
-  if(rejectBtnEl) rejectBtnEl.style.display = approvalStep === '1' ? 'none' : '';
-  approveBtn.classList.toggle('fullWidth', approvalStep === '1');
+  if(rejectBtnEl) rejectBtnEl.style.display = '';
+  approveBtn.classList.remove('fullWidth');
 
   applyRecheckUI();
 }
