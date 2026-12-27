@@ -1213,6 +1213,7 @@ html::-webkit-scrollbar{
           <option value="철물 제품비">철물 제품비</option>
           <option value="공조비">공조비</option>
           <option value="창호비">창호비</option>
+          <option value="로스비">로스비</option>
           <option value="유지보수">유지보수</option>
           <option value="브랜드마케팅">브랜드마케팅</option>
           <option value="프리랜서 외주">프리랜서 외주</option>
@@ -1472,12 +1473,7 @@ const DETAIL_ITEMS_BY_PROCESS = {
   ],
   '철거설비공사': [
     '02.설비_기타',
-    '02.설비_매립',
-    '02.설비_보일러',
     '02.설비_부자재',
-    '02.설비_수도난방',
-    '02.설비_수평몰탈',
-    '02.설비_스프링쿨',
     '02.조적_양중비',
     '02.조적_인건비',
     '02.철거_마루',
@@ -1486,8 +1482,7 @@ const DETAIL_ITEMS_BY_PROCESS = {
     '02.철거설비_추가'
   ],
   '전기공사': [
-    '03.전기_시공비',
-    '03.전기_추가로스'
+    '03.전기_시공비'
   ],
   '금속공사': [
     '04.금속_인건비',
@@ -1497,20 +1492,17 @@ const DETAIL_ITEMS_BY_PROCESS = {
   '목공사': [
     '05.목공_양중비',
     '05.목공_인건비',
-    '05.목공_자재비',
-    '05.목공_추가로스'
+    '05.목공_자재비'
   ],
   '타일공사': [
     '06.타일_부자재비',
     '06.타일_양중비',
     '06.타일_인건비',
-    '06.타일_자재비',
-    '06.타일_추가로스'
+    '06.타일_자재비'
   ],
   '필름공사': [
     '07.필름_인건비',
-    '07.필름_자재비',
-    '07.필름_추가로스'
+    '07.필름_자재비'
   ],
   '도장공사': [
     '08.도장_발코니',
@@ -1524,8 +1516,7 @@ const DETAIL_ITEMS_BY_PROCESS = {
   '도배공사': [
     '10.도배_부자재비',
     '10.도배_인건비',
-    '10.도배_자재비',
-    '10.도배_추가로스'
+    '10.도배_자재비'
   ],
   '기타공사': [
     '11.기타_공과잡비',
@@ -1545,8 +1536,6 @@ const DETAIL_ITEMS_BY_PROCESS = {
     '12.상판_천연대리',
     '12.제작_가구비A',
     '12.제작_가구비B',
-    '12.제작_가구비C',
-    '12.제작_가구비D',
     '12.제작_가구시공',
     '12.제작_시스템장',
     '12.제작_하드웨어'
@@ -1562,7 +1551,6 @@ const DETAIL_ITEMS_BY_PROCESS = {
     '14.외주제작_거울',
     '14.외주제작_금속',
     '14.외주제작_난간',
-    '14.외주제작_로스',
     '14.외주제작_목재',
     '14.외주제작_석재',
     '14.외주제작_유리',
@@ -1585,6 +1573,23 @@ const DETAIL_ITEMS_BY_PROCESS = {
     '17.창호_제작비',
     '17.창호_터닝도어'
   ],
+  '로스비': [
+    '19.로스_철거설비',
+    '19.로스_전기',
+    '19.로스_금속',
+    '19.로스_목공',
+    '19.로스_타일',
+    '19.로스_필름',
+    '19.로스_도장',
+    '19.로스_마루',
+    '19.로스_도배',
+    '19.로스_가구',
+    '19.로스_도어',
+    '19.로스_외주제작',
+    '19.로스_제품',
+    '19.로스_공조',
+    '19.로스_창호'
+  ],
   '유지보수': [
     '20.유지보수_무상',
     '20.유지보수_유상'
@@ -1592,13 +1597,64 @@ const DETAIL_ITEMS_BY_PROCESS = {
   '브랜드마케팅': [
     '.광고선전(마케팅)',
     '.스타일링(마케팅)',
-    '.쵤영편집(마케팅)'
+    '.촬영편집(마케팅)'
   ],
   '프리랜서 외주': [
     '.외주감리(현인건)',
     '.외주설계(디인건)'
   ]
 };
+
+// 2026-12-27 공종 이름 정리: 이미 보낸 링크에 담긴 옛 이름을 새 이름으로 읽는다
+const OLD_PROCESS_NAMES = {
+  '제작가구': '붙박이 가구제작',
+  '기타제작': '디자인 기타제작',
+  '외주제작': '디자인 기타제작',
+  '욕실 주방 제품비': '욕실주방 제품비'
+};
+const OLD_DETAIL_ITEMS = {
+  '03.전기_추가로스': '19.로스_전기',
+  '04.금속_추가로스': '19.로스_금속',
+  '05.목공_추가로스': '19.로스_목공',
+  '06.타일_추가로스': '19.로스_타일',
+  '07.필름_추가로스': '19.로스_필름',
+  '08.도장_추가로스': '19.로스_도장',
+  '09.마루_추가로스': '19.로스_마루',
+  '10.도배_추가로스': '19.로스_도배',
+  '12.제작_추가로스': '19.로스_가구',
+  '13.제작_추가로스': '19.로스_도어',
+  '14.외주제작_로스': '19.로스_외주제작',
+  '15.제품비_로스': '19.로스_제품',
+  '16.공조_추가로스': '19.로스_공조',
+  '17.창호_추가로스': '19.로스_창호',
+  '02.설비_매립': '02.설비_기타',
+  '02.설비_보일러': '02.설비_기타',
+  '02.설비_수도난방': '02.설비_기타',
+  '02.설비_수평몰탈': '02.설비_기타',
+  '02.설비_스프링쿨': '02.설비_기타',
+  '12.제작_가구비C': '12.제작_가구비B',
+  '12.제작_가구비D': '12.제작_가구비B',
+  '15.주방_제품비': '15.욕실주방_제품',
+  '01.가설_운송': '01.가설_운반',
+  '14.기타제작_거울': '14.외주제작_거울',
+  '광고선전(마케팅)': '.광고선전(마케팅)',
+  '스타일링(마케팅)': '.스타일링(마케팅)',
+  '촬영(마케팅)': '.촬영편집(마케팅)',
+  '.촬영(마케팅)': '.촬영편집(마케팅)',
+  '.쵤영편집(마케팅)': '.촬영편집(마케팅)'
+};
+
+function toNewTradeNames(processName, detailItem){
+  const has = function(o, k){ return Object.prototype.hasOwnProperty.call(o, k); };
+  const key = String(detailItem || '').trim();
+  const detail = has(OLD_DETAIL_ITEMS, key) ? OLD_DETAIL_ITEMS[key] : key;
+  const process = has(OLD_PROCESS_NAMES, processName) ? OLD_PROCESS_NAMES[processName] : (processName || '');
+
+  return {
+    processName: DETAIL_ITEMS_BY_PROCESS['로스비'].indexOf(detail) >= 0 ? '로스비' : process,
+    detailItem: detail
+  };
+}
 
 function updateDetailItemOptions(processName){
   const detailSelect = document.getElementById('detailItemSelect');
@@ -1948,8 +2004,12 @@ let vendorEmail = safeDecode(getParam('vendorEmail'), '-');
 let amount = safeDecode(getParam('amount'), '-');
 let projectName = safeDecode(getParam('projectName'), '-');
 
-const initialProcessName = safeDecode(getParam('processName') || getParam('process'), '').replace(/^-$/, '');
-const initialDetailItem = safeDecode(getParam('detailItem') || getParam('subProcess'), '').replace(/^-$/, '');
+const initialTradeNames = toNewTradeNames(
+  safeDecode(getParam('processName') || getParam('process'), '').replace(/^-$/, ''),
+  safeDecode(getParam('detailItem') || getParam('subProcess'), '').replace(/^-$/, '')
+);
+const initialProcessName = initialTradeNames.processName;
+const initialDetailItem = initialTradeNames.detailItem;
 
 let orderViewer = safeDecode(getParam('order'), '');
 let specViewer = safeDecode(getParam('spec'), '');
